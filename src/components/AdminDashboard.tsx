@@ -1,19 +1,16 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   HelpCircle,
   Users,
   Plus,
   Search,
   LogOut,
-  ArrowLeft,
   Edit3,
   Trash2,
   Check,
   X,
   Beer,
   HeartHandshake,
-  Database,
-  Sparkles,
   AlertCircle,
   RefreshCw,
   Menu,
@@ -29,12 +26,10 @@ import { ConfirmModal, EditPromptModal } from './admin/AdminModal';
 
 interface AdminDashboardProps {
   onLogout: () => void;
-  onExit: () => void;
 }
 
-export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit }) => {
-  // Mặc định xem tab 'stats' (Báo cáo & Thống kê) đầu tiên khi mở Admin
-  const [activeTab, setActiveTab] = useState<'stats' | 'questions' | 'approvals'>('stats');
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
+  const [activePage, setActivePage] = useState<'stats' | 'questions' | 'approvals'>('stats');
   const [selectedCategory, setSelectedCategory] = useState<ModeType>('friends');
   const [questions, setQuestions] = useState<Question[]>([]);
   const [pendingAdmins, setPendingAdmins] = useState<AdminProfile[]>([]);
@@ -72,7 +67,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
     couple: 0,
   });
 
-  const fetchQuestions = async () => {
+  const fetchQuestions = useCallback(async () => {
     setLoading(true);
     setActionError(null);
 
@@ -96,9 +91,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedCategory]);
 
-  const fetchAllCategoryCounts = async () => {
+  const fetchAllCategoryCounts = useCallback(async () => {
     if (!supabase) return;
     try {
       const { count: friendsCount } = await supabase
@@ -118,9 +113,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
     } catch (err) {
       console.warn('Lỗi đếm số lượng câu theo danh mục:', err);
     }
-  };
+  }, []);
 
-  const fetchPendingAdmins = async () => {
+  const fetchPendingAdmins = useCallback(async () => {
     if (!supabase) return;
     try {
       const { data, error } = await supabase
@@ -134,21 +129,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
     } catch (err: any) {
       console.warn('Lỗi tải danh sách tài khoản chờ duyệt:', err);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    if (activeTab === 'questions') {
-      fetchQuestions();
-    } else if (activeTab === 'approvals') {
-      fetchPendingAdmins();
-    }
+    if (activePage === 'questions') fetchQuestions();
+    if (activePage === 'approvals') fetchPendingAdmins();
     fetchAllCategoryCounts();
-  }, [selectedCategory, activeTab]);
+  }, [activePage, selectedCategory, fetchQuestions, fetchPendingAdmins, fetchAllCategoryCounts]);
 
   useEffect(() => {
     fetchPendingAdmins();
-    fetchAllCategoryCounts();
-  }, []);
+  }, [fetchPendingAdmins]);
 
   const handleAddQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -280,14 +271,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
 
   return (
     <div className="screen active admin-screen-full">
-      <div className="w-full h-full flex flex-col md:flex-row overflow-hidden bg-[#07130e] text-[#f6ecd8]">
+      <div className="w-full h-full flex flex-col xl:flex-row overflow-hidden bg-[#07130e] text-[#f6ecd8]">
 
-        {/* ================= STICKY MOBILE TOP BAR ================= */}
-        <header className="md:hidden sticky top-0 bg-[#050e0a] border-b border-amber-500/25 px-4 py-2.5 flex items-center justify-between z-30 flex-shrink-0 shadow-lg">
+        {/* ================= MOBILE & TABLET TOP BAR ================= */}
+        <header className="xl:hidden fixed inset-x-0 top-0 h-16 bg-[#050e0a] border-b border-amber-500/25 px-4 sm:px-6 py-2.5 flex items-center justify-between z-30 shadow-lg">
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/30">
-              <Sparkles className="w-5 h-5 text-amber-400" />
-            </div>
+            <img
+              src="/rounded-in-photoretrica.png"
+              alt="Lá Nhậu"
+              className="w-8 h-8 rounded-xl object-cover"
+            />
             <div className="font-baloo text-base font-extrabold text-[#f6ecd8] leading-tight">
               Lá Nhậu Admin
             </div>
@@ -296,31 +289,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onExit}
-              className="py-1.5 px-3 rounded-lg bg-white/10 text-xs font-bold text-[#f6ecd8] flex items-center gap-1 border-0 outline-none cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              Chơi Game
-            </button>
-
-            <button
-              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/30 border-0 outline-none cursor-pointer"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-transparent text-amber-400 border-0 outline-none cursor-pointer transition-colors hover:text-amber-300 focus-visible:ring-2 focus-visible:ring-amber-400"
               aria-label="Menu"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="admin-navigation-drawer"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </header>
 
-        {/* ================= MOBILE SLIDE-OUT DRAWER OVERLAY ================= */}
+        {/* ================= MOBILE & TABLET SLIDE-OUT DRAWER ================= */}
         {mobileMenuOpen && (
-          <div className="md:hidden fixed inset-0 z-40 bg-black/85 backdrop-blur-md flex flex-col justify-between p-5 animate-fade-in">
+          <div id="admin-navigation-drawer" className="xl:hidden fixed inset-0 z-40 bg-black/85 backdrop-blur-md flex flex-col justify-between p-5 animate-fade-in">
             <div className="space-y-6">
               <div className="flex items-center justify-between pb-3 border-b border-white/15">
                 <div className="font-baloo text-lg font-bold text-amber-400 flex items-center gap-2">
-                  <Sparkles className="w-5 h-5" /> Menu Quản Trị
+                  Menu
                 </div>
                 <button
                   type="button"
@@ -331,16 +317,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
                 </button>
               </div>
 
-              {/* Navigation Menu Links */}
-              <div className="space-y-2">
+              <nav aria-label="Điều hướng trang admin" className="space-y-2">
                 <button
                   type="button"
                   onClick={() => {
-                    setActiveTab('stats');
+                    setActivePage('stats');
                     setMobileMenuOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between p-3.5 rounded-xl font-baloo font-bold text-sm text-left border-0 cursor-pointer ${activeTab === 'stats' ? 'bg-amber-500 text-slate-950' : 'bg-white/5 text-[#f6ecd8]'
-                    }`}
+                  aria-current={activePage === 'stats' ? 'page' : undefined}
+                  className={`w-full flex items-center gap-3 p-3.5 rounded-xl font-baloo font-bold text-sm text-left border-0 cursor-pointer transition-colors ${
+                    activePage === 'stats' ? 'bg-amber-500 text-slate-950' : 'bg-white/5 hover:bg-white/10 text-[#f6ecd8]'
+                  }`}
                 >
                   <span className="flex items-center gap-3">
                     <BarChart3 className="w-5 h-5" /> Thống Kê & Báo Cáo
@@ -350,11 +337,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
                 <button
                   type="button"
                   onClick={() => {
-                    setActiveTab('questions');
+                    setActivePage('questions');
                     setMobileMenuOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between p-3.5 rounded-xl font-baloo font-bold text-sm text-left border-0 cursor-pointer ${activeTab === 'questions' ? 'bg-amber-500 text-slate-950' : 'bg-white/5 text-[#f6ecd8]'
-                    }`}
+                  aria-current={activePage === 'questions' ? 'page' : undefined}
+                  className={`w-full flex items-center justify-between p-3.5 rounded-xl font-baloo font-bold text-sm text-left border-0 cursor-pointer transition-colors ${
+                    activePage === 'questions' ? 'bg-amber-500 text-slate-950' : 'bg-white/5 hover:bg-white/10 text-[#f6ecd8]'
+                  }`}
                 >
                   <span className="flex items-center gap-3">
                     <HelpCircle className="w-5 h-5" /> Quản Lý Câu Hỏi
@@ -367,11 +356,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
                 <button
                   type="button"
                   onClick={() => {
-                    setActiveTab('approvals');
+                    setActivePage('approvals');
                     setMobileMenuOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between p-3.5 rounded-xl font-baloo text-sm font-bold text-left border-0 cursor-pointer ${activeTab === 'approvals' ? 'bg-amber-500 text-slate-950' : 'bg-white/5 text-[#f6ecd8]'
-                    }`}
+                  aria-current={activePage === 'approvals' ? 'page' : undefined}
+                  className={`w-full flex items-center justify-between p-3.5 rounded-xl font-baloo text-sm font-bold text-left border-0 cursor-pointer transition-colors ${
+                    activePage === 'approvals' ? 'bg-amber-500 text-slate-950' : 'bg-white/5 hover:bg-white/10 text-[#f6ecd8]'
+                  }`}
                 >
                   <span className="flex items-center gap-3">
                     <Users className="w-5 h-5" /> Duyệt Admin
@@ -382,31 +373,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
                     </span>
                   )}
                 </button>
-              </div>
+              </nav>
 
-              {/* Status Info */}
-              <div className="p-4 bg-[#0b1a13] border border-amber-500/20 rounded-2xl space-y-2 text-xs">
-                <div className="flex justify-between items-center text-[#f6ecd8]/80">
-                  <span>Trạng thái Supabase API:</span>
-                  <span className={`font-bold ${supabase ? 'text-emerald-400' : 'text-red-400'}`}>
-                    {supabase ? 'Đã kết nối' : 'Chưa kết nối'}
-                  </span>
-                </div>
-              </div>
             </div>
 
-            <div className="pt-4 border-t border-white/10 flex gap-3">
-              <button
-                type="button"
-                onClick={onExit}
-                className="flex-1 py-3 rounded-xl bg-white/10 text-sm font-bold text-[#f6ecd8] flex items-center justify-center gap-2 border-0 cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" /> Game
-              </button>
+            <div className="pt-4 border-t border-white/10">
               <button
                 type="button"
                 onClick={onLogout}
-                className="flex-1 py-3 rounded-xl bg-red-500/20 text-sm font-bold text-red-300 flex items-center justify-center gap-2 border-0 cursor-pointer"
+                className="w-full py-3 rounded-xl bg-red-500/20 text-sm font-bold text-red-300 flex items-center justify-center gap-2 border-0 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" /> Đăng xuất
               </button>
@@ -415,12 +390,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
         )}
 
         {/* ================= LEFT SIDEBAR (DÀNH CHO DESKTOP) ================= */}
-        <aside className="hidden md:flex w-72 bg-[#040b08] border-r border-amber-500/25 p-6 flex-col justify-between flex-shrink-0 h-full z-10 shadow-2xl">
+        <aside className="hidden xl:flex w-72 bg-[#040b08] border-r border-amber-500/25 p-6 flex-col justify-between flex-shrink-0 h-full z-10 shadow-2xl">
           <div>
             <div className="flex items-center gap-3 mb-6 pb-4 border-b border-white/10">
-              <div className="p-2.5 rounded-2xl bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-inner">
-                <Sparkles className="w-6 h-6 text-amber-400" />
-              </div>
+              <img
+                src="/rounded-in-photoretrica.png"
+                alt="Lá Nhậu"
+                className="w-12 h-12 rounded-2xl object-cover"
+              />
               <div>
                 <div className="text-[10px] font-extrabold uppercase tracking-widest text-amber-400 leading-none">
                   ADMINISTRATOR
@@ -437,11 +414,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
             <nav className="space-y-2">
               <button
                 type="button"
-                onClick={() => setActiveTab('stats')}
-                className={`w-full flex items-center justify-between px-4 py-3 rounded-xl font-baloo text-sm font-bold text-left border-0 outline-none cursor-pointer transition-all ${activeTab === 'stats'
+                onClick={() => setActivePage('stats')}
+                aria-current={activePage === 'stats' ? 'page' : undefined}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-baloo text-sm font-bold text-left border-0 outline-none cursor-pointer transition-all ${
+                  activePage === 'stats'
                     ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-lg shadow-amber-500/20'
                     : 'text-[#f6ecd8]/70 hover:bg-white/5 hover:text-[#f6ecd8]'
-                  }`}
+                }`}
               >
                 <span className="flex items-center gap-3 whitespace-nowrap">
                   <BarChart3 className="w-4 h-4" />
@@ -451,78 +430,47 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
 
               <button
                 type="button"
-                onClick={() => setActiveTab('questions')}
-                className={`w-full flex items-center justify-between px-4 py-3 rounded-xl font-baloo text-sm font-bold text-left border-0 outline-none cursor-pointer transition-all ${activeTab === 'questions'
+                onClick={() => setActivePage('questions')}
+                aria-current={activePage === 'questions' ? 'page' : undefined}
+                className={`w-full flex items-center justify-between px-4 py-3 rounded-xl font-baloo text-sm font-bold text-left border-0 outline-none cursor-pointer transition-all ${
+                  activePage === 'questions'
                     ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-lg shadow-amber-500/20'
                     : 'text-[#f6ecd8]/70 hover:bg-white/5 hover:text-[#f6ecd8]'
-                  }`}
+                }`}
               >
                 <span className="flex items-center gap-3 whitespace-nowrap">
                   <HelpCircle className="w-4 h-4" />
                   Quản Lý Câu Hỏi
                 </span>
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-black/30 font-mono font-bold">
+                <span className="text-xs px-2.5 py-0.5 font-mono font-bold">
                   {totalQuestionsAllSuits}
                 </span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setActiveTab('approvals')}
-                className={`w-full flex items-center justify-between px-4 py-3 rounded-xl font-baloo text-sm font-bold text-left border-0 outline-none cursor-pointer transition-all ${activeTab === 'approvals'
+                onClick={() => setActivePage('approvals')}
+                aria-current={activePage === 'approvals' ? 'page' : undefined}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-baloo text-sm font-bold text-left border-0 outline-none cursor-pointer transition-all ${
+                  activePage === 'approvals'
                     ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-lg shadow-amber-500/20'
                     : 'text-[#f6ecd8]/70 hover:bg-white/5 hover:text-[#f6ecd8]'
-                  }`}
+                }`}
               >
                 <span className="flex items-center gap-3 whitespace-nowrap">
                   <Users className="w-4 h-4" />
                   Duyệt Admin
                 </span>
-                {pendingAdmins.length > 0 ? (
-                  <span className="px-2.5 py-0.5 text-xs font-extrabold bg-red-600 text-white rounded-full animate-pulse ml-1">
-                    {pendingAdmins.length}
-                  </span>
-                ) : (
-                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-black/30 font-mono font-bold">0</span>
-                )}
               </button>
             </nav>
-
-            <div className="mt-6 p-4 bg-[#081710] border border-amber-500/20 rounded-2xl space-y-3">
-              <div className="text-[11px] font-bold text-amber-400 uppercase tracking-wider flex items-center justify-between">
-                <span>TỔNG SỐ LÁ BÀI</span>
-                <span className="font-mono text-white">{totalQuestionsAllSuits} lá</span>
-              </div>
-              <div className="w-full h-2 bg-black/40 rounded-full overflow-hidden flex">
-                <div style={{ width: `${friendsPercent}%` }} className="bg-amber-400 h-full transition-all" title={`Bạn Nhậu: ${friendsPercent}%`} />
-                <div style={{ width: `${couplePercent}%` }} className="bg-pink-500 h-full transition-all" title={`Bạn Tình: ${couplePercent}%`} />
-              </div>
-            </div>
           </div>
 
           <div className="pt-4 border-t border-white/10 space-y-3 mt-6">
-            <div className="px-3.5 py-2.5 bg-[#081710] rounded-xl border border-white/10 flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#f6ecd8]/70 flex items-center gap-2">
-                <Database className="w-4 h-4 text-sky-400" /> Supabase API
-              </span>
-              <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${supabase ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-red-500/20 text-red-300 border border-red-500/30'}`}>
-                {supabase ? 'Đã kết nối' : 'Lỗi'}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onExit}
-                className="flex-1 py-2.5 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-[#f6ecd8] flex items-center justify-center gap-2 transition-colors border-0 outline-none cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Trang Chủ Game</span>
-              </button>
+            <div>
               <button
                 type="button"
                 onClick={onLogout}
-                className="py-2.5 px-3.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-xs font-bold text-red-300 flex items-center justify-center gap-2 transition-colors border-0 outline-none cursor-pointer"
+                className="w-full py-2.5 px-3.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-xs font-bold text-red-300 flex items-center justify-center gap-2 transition-colors border-0 outline-none cursor-pointer"
                 title="Đăng xuất Admin"
               >
                 <LogOut className="w-4 h-4" />
@@ -532,44 +480,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
           </div>
         </aside>
 
-        {/* ================= RIGHT MAIN CONTENT CANVAS (CHỈ CUỘN TRONG DANH SÁCH - KHÔNG ĐỀU THÀNH SCROLL TOÀN MÀN) ================= */}
-        <main className="flex-1 p-3.5 md:p-6 overflow-hidden flex flex-col bg-[#07130e] h-full">
-          <div className="max-w-7xl mx-auto w-full h-full flex flex-col overflow-hidden space-y-3.5 md:space-y-4">
-
-            {/* Mobile Navigation Segment Control (Chỉ hiện trên mobile) */}
-            <div className="md:hidden grid grid-cols-3 p-1 bg-[#050e0a] rounded-xl border border-white/10 flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => setActiveTab('stats')}
-                className={`py-2 px-1 rounded-lg font-baloo text-xs font-bold border-0 outline-none cursor-pointer flex items-center justify-center gap-1 ${activeTab === 'stats' ? 'bg-amber-500 text-slate-950' : 'text-[#f6ecd8]/70 bg-transparent'
-                  }`}
-              >
-                <BarChart3 className="w-3.5 h-3.5" /> Thống Kê
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('questions')}
-                className={`py-2 px-1 rounded-lg font-baloo text-xs font-bold border-0 outline-none cursor-pointer flex items-center justify-center gap-1 ${activeTab === 'questions' ? 'bg-amber-500 text-slate-950' : 'text-[#f6ecd8]/70 bg-transparent'
-                  }`}
-              >
-                <HelpCircle className="w-3.5 h-3.5" /> Câu Hỏi
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('approvals')}
-                className={`py-2 px-1 rounded-lg font-baloo text-xs font-bold border-0 outline-none cursor-pointer flex items-center justify-center gap-1 relative ${activeTab === 'approvals' ? 'bg-amber-500 text-slate-950' : 'text-[#f6ecd8]/70 bg-transparent'
-                  }`}
-              >
-                <Users className="w-3.5 h-3.5" /> Duyệt
-                {pendingAdmins.length > 0 && (
-                  <span className="px-1 py-0.2 text-[9px] bg-red-600 text-white rounded-full font-mono">
-                    {pendingAdmins.length}
-                  </span>
-                )}
-              </button>
-            </div>
+        {/* ================= MAIN ADMIN PAGE ================= */}
+        <main className="admin-content-scroll flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain bg-[#07130e]">
+          <div className="max-w-7xl mx-auto w-full min-h-full min-w-0 px-3 pt-20 pb-0 sm:px-4 sm:pt-20 sm:pb-0 xl:px-6 xl:pt-6 xl:pb-0 flex flex-col space-y-3.5 md:space-y-4">
 
             {actionError && (
               <div className="p-3 rounded-xl bg-red-500/20 border border-red-500/30 text-red-300 text-xs flex items-center gap-2 flex-shrink-0">
@@ -578,9 +491,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
               </div>
             )}
 
-            {/* ================= TAB 1: DEDICATED STATISTICS PAGE (TRANG BÁO CÁO & THỐNG KÊ RIÊNG) ================= */}
-            {activeTab === 'stats' && (
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-5 pr-1 animate-fade-in">
+            {/* ================= STATISTICS ================= */}
+            {activePage === 'stats' && (
+            <section className="space-y-5 animate-fade-in">
                 <div>
                   <h3 className="font-baloo text-xl md:text-2xl font-extrabold text-[#f6ecd8] m-0 flex items-center gap-2">
                     <BarChart3 className="w-6 h-6 text-amber-400" /> Báo Cáo Thống Kê Tổng Quan Bộ Bài
@@ -591,7 +504,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
                 </div>
 
                 {/* 4 Cards Grid Overview */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                   <div className="p-5 bg-[#0b1a13] border border-amber-500/30 rounded-2xl flex items-center gap-4 shadow-xl">
                     <div className="p-3.5 rounded-2xl bg-amber-500/15 text-amber-400 border border-amber-500/20">
                       <Beer className="w-7 h-7" />
@@ -638,9 +551,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
                 </div>
 
                 {/* Progress Bar & Detailed Breakdown Card */}
-                <div className="p-6 bg-[#0b1a13] border border-white/10 rounded-2xl space-y-4 shadow-xl">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-baloo text-lg font-bold text-amber-400 m-0 flex items-center gap-2">
+                <div className="p-4 sm:p-6 bg-[#0b1a13] border border-white/10 rounded-2xl space-y-4 shadow-xl">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <h4 className="font-baloo text-base sm:text-lg font-bold text-amber-400 m-0 flex items-center gap-2 leading-tight">
                       <PieChart className="w-5 h-5" /> Tỷ Lệ Phân Bổ Lá Bài Giữa Các Danh Mục
                     </h4>
                     <span className="font-mono text-xs text-[#f6ecd8]/60">Tổng {totalQuestionsAllSuits} câu</span>
@@ -679,16 +592,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
                   </div>
                 </div>
 
-              </div>
+            </section>
             )}
 
-            {/* ================= TAB 2: QUESTION MANAGEMENT ================= */}
-            {activeTab === 'questions' && (
-              <div className="flex-1 min-h-0 flex flex-col space-y-3 md:space-y-4 animate-fade-in overflow-hidden">
+            {/* ================= QUESTION MANAGEMENT ================= */}
+            {activePage === 'questions' && (
+            <section className="flex flex-col space-y-3 md:space-y-4 animate-fade-in">
 
                 {/* Category Switcher & Quick Search Row */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0b1a13] p-2.5 rounded-2xl border border-white/10 flex-shrink-0">
-                  <div className="grid grid-cols-2 gap-2 w-full sm:w-auto">
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-[#0b1a13] p-2.5 rounded-2xl border border-white/10 flex-shrink-0">
+                  <div className="grid grid-cols-2 gap-2 w-full xl:w-auto">
                     <button
                       type="button"
                       onClick={() => setSelectedCategory('friends')}
@@ -713,7 +626,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
                     </button>
                   </div>
 
-                  <div className="relative w-full sm:w-80">
+                  <div className="relative w-full xl:w-80">
                     <input
                       type="text"
                       value={searchTerm}
@@ -772,8 +685,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
                   </span>
                 </div>
 
-                {/* Question List Cards - Duy nhất vùng này cuộn mượt mà */}
-                <div className="q-list flex-1 min-h-0 overflow-y-auto space-y-2 md:space-y-2.5 pr-1">
+                {/* Question List */}
+                <div className="q-list space-y-2 md:space-y-2.5 pr-1">
                   {loading ? (
                     <div className="p-12 text-center text-xs text-[#f6ecd8]/60 flex flex-col items-center gap-2">
                       <RefreshCw className="w-5 h-5 animate-spin text-amber-400" />
@@ -818,17 +731,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
                     ))
                   )}
                 </div>
-              </div>
+            </section>
             )}
 
-            {/* ================= TAB 3: ADMIN APPROVAL MANAGEMENT ================= */}
-            {activeTab === 'approvals' && (
-              <div className="flex-1 min-h-0 flex flex-col space-y-4 animate-fade-in overflow-hidden">
-                <div className="text-xs font-bold text-amber-400 flex-shrink-0">
+            {/* ================= ADMIN APPROVAL MANAGEMENT ================= */}
+            {activePage === 'approvals' && (
+            <section className="flex flex-col space-y-4 animate-fade-in">
+                <div className="text-xs font-bold text-amber-400">
                   Danh sách tài khoản Admin chờ duyệt ({pendingAdmins.length}):
                 </div>
 
-                <div className="q-list flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
+                <div className="q-list space-y-2.5 pr-1">
                   {pendingAdmins.length === 0 ? (
                     <div className="p-12 text-center text-xs text-[#f6ecd8]/60 bg-[#0b1a13]/50 border border-dashed border-white/10 rounded-2xl">
                       Hiện không có tài khoản nào đang chờ phê duyệt.
@@ -868,7 +781,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, onExit
                     ))
                   )}
                 </div>
-              </div>
+            </section>
             )}
           </div>
         </main>

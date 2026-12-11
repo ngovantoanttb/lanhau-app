@@ -108,7 +108,6 @@ export function App() {
       {screen === 'adminDashboard' && (
         <AdminDashboard
           onLogout={handleAdminLogout}
-          onExit={() => setScreen('splash')}
         />
       )}
     </div>
